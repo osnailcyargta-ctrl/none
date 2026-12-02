@@ -1,0 +1,73 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install numpy
+      - name: Generate procedural MP3 sound set
+        run: python3 tools/generate_sfx.py
+      - name: Commit generated audio
+        run: |
+          git config user.name "livin-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add assets/sfx
+          git diff --cached --quiet || (git commit -m "ci: grow sound effects from pure code [skip ci]" && git push)
+
+  screenshots:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright pillow
+      - run: playwright install chromium --with-deps
+      - name: Play the game and photograph it
+        run: python3 tools/ci_screenshots.py
+      - name: Commit regenerated screenshots
+        run: |
+          git config user.name "livin-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet || (git commit -m "ci: regenerate screenshot gallery [skip ci]" && git push)
+
+  deploy:
+    needs: [audio]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable and configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

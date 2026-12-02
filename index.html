@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>LIVIN SHIT — a primitive evolution simulator</title>
+<meta name="description" content="Procedural top-down evolution simulation. One cell, infinite forms. All art and sound generated from code.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23d9a441'/><circle cx='16' cy='16' r='6' fill='%232a1f16'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<!-- ============ GAME CANVASES ============ -->
+<div id="gameWrap">
+  <canvas id="gameCanvas"></canvas>
+  <canvas id="shaderCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+</div>
+
+<!-- ============ INTRO / SEEDING TRANSITION ============ -->
+<div id="introVeil" class="hidden">
+  <div class="intro-inner">
+    <div class="intro-emblem"></div>
+    <div class="intro-text" id="introText">THE WORLD TAKES SHAPE...</div>
+    <div class="intro-bar"><div id="introBarFill"></div></div>
+  </div>
+</div>
+
+<!-- ============ MAIN MENU ============ -->
+<section id="menuMain" class="screen">
+  <canvas id="menuBg"></canvas>
+  <div class="menu-inner">
+    <canvas id="logoCanvas" width="720" height="230"></canvas>
+    <div class="menu-tagline">one cell &middot; endless forms &middot; everything grown from code</div>
+    <div class="menu-buttons">
+      <button id="btnPlay" class="btn-stone btn-big">PLAY</button>
+      <button id="btnSettingsMain" class="btn-stone">SETTINGS</button>
+      <button id="btnHowPlay" class="btn-stone">HOW LIFE WORKS</button>
+    </div>
+    <div class="menu-foot">v1.0 &middot; procedural creatures &middot; procedural audio (python dsp) &middot; real shaders</div>
+  </div>
+</section>
+
+<!-- ============ HOW TO PLAY ============ -->
+<section id="menuHow" class="screen hidden">
+  <div class="panel parchment how-panel">
+    <h2 class="carved">HOW LIFE WORKS</h2>
+    <div class="how-cols">
+      <div>
+        <h3>THE PATH</h3>
+        <p>You begin as a single cell. Time flows in epochs of <b>500,000 – 1,000,000 years</b>. Each epoch, the world's true pressure on your bloodline — who hunted you, what you ate, what wounded you — decides how your body changes. Nothing is pre-drawn; every bone, eye and spike is grown pixel by pixel.</p>
+      </div>
+      <div>
+        <h3>THE WORLD</h3>
+        <p>Other creatures roam. Some hunt you, most don't. Hazards of the land — thorns, thin ice, rad pools — can kill. If you die, the bloodline survives in your strongest descendant.</p>
+      </div>
+      <div>
+        <h3>THE HANDS</h3>
+        <p>Mouse wheel / <b>+</b> <b>−</b> : zoom. Drag or arrow keys: look around (camera returns to you). WASD: nudge your creature. <b>P</b>: pause. Click or drag the stone bar to set the flow of time (0.1× to 500×).</p>
+      </div>
+    </div>
+    <button id="btnHowBack" class="btn-stone">BACK</button>
+  </div>
+</section>
+
+<!-- ============ BIOME SELECT ============ -->
+<section id="menuBiomes" class="screen hidden">
+  <div class="biome-head">
+    <h2 class="carved">CHOOSE THREE CRADLES</h2>
+    <div class="menu-tagline">pick 3 of the 4 lands — your bloodline will wander between them</div>
+  </div>
+  <div id="biomeGrid"></div>
+  <div class="biome-actions">
+    <button id="btnBiomeStart" class="btn-stone btn-big" disabled>CHOOSE 3 LANDS</button>
+    <button id="btnBiomeBack" class="btn-stone biome-back">BACK</button>
+  </div>
+</section>
+
+<!-- ============ HUD ============ -->
+<section id="hud" class="hidden">
+  <div id="hudTop">
+    <div id="epochBox" class="panel stone-slab">
+      <div class="epoch-line1"><span class="hud-label">YEAR</span> <span id="epochYear">0</span></div>
+      <div class="evo-progress"><div id="evoProgressFill"></div><span id="evoProgressLabel">next change in —</span></div>
+    </div>
+    <div id="biomeBadge" class="panel stone-slab"><span id="biomeName">—</span></div>
+    <div id="hudBtns">
+      <button id="btnPause" class="btn-stone btn-sq" title="Pause (P)">II</button>
+      <button id="btnSettings" class="btn-stone btn-sq" title="Settings">SET</button>
+    </div>
+  </div>
+
+  <div id="playerPanel" class="panel hide-slab">
+    <canvas id="ppPortrait" width="86" height="64"></canvas>
+    <div class="pp-info">
+      <div id="ppName" class="pp-name">CELL</div>
+      <div id="ppType" class="pp-type">protocell</div>
+      <div class="pp-age"><span id="ppAge">0</span> / <span id="ppDeathAge">120</span> yrs &middot; SR <span id="ppSurvival">50</span>%</div>
+    </div>
+  </div>
+
+  <div id="speedBarBox" class="panel stone-slab">
+    <div class="speed-title">FLOW OF TIME <span id="speedLabel">1×</span></div>
+    <div id="speedBar"><div id="speedHighlight"></div></div>
+    <div id="speedCapNote"></div>
+  </div>
+
+  <div id="camBox" class="panel stone-slab">
+    <button id="btnZoomOut" class="btn-stone btn-xs">−</button>
+    <span id="zoomLabel">1.0×</span>
+    <button id="btnZoomIn" class="btn-stone btn-xs">+</button>
+    <button id="btnFollow" class="btn-stone btn-xs" title="Recenter">◎</button>
+  </div>
+
+  <div id="toasts"></div>
+  <div id="deathFlash"></div>
+</section>
+
+<!-- ============ PAUSE ============ -->
+<div id="pauseVeil" class="hidden">
+  <div class="panel hide-slab pause-panel">
+    <h2 class="carved">REST</h2>
+    <div class="pause-hint">the world holds its breath</div>
+    <button id="btnResume" class="btn-stone btn-big">RESUME</button>
+    <button id="btnMigrate" class="btn-stone">WANDER TO NEXT LAND</button>
+    <button id="btnPauseSettings" class="btn-stone">SETTINGS</button>
+    <button id="btnQuitToMenu" class="btn-stone">ABANDON LINEAGE</button>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div id="settingsModal" class="hidden">
+  <div class="panel hide-slab settings-panel">
+    <h2 class="carved">SHAMAN'S TENT</h2>
+
+    <div class="set-row">
+      <div class="set-label">GRAPHICS — five levels, from potato to blasphemy</div>
+      <div class="seg" id="segGraphics">
+        <button data-v="potato">POTATO</button>
+        <button data-v="low">LOW</button>
+        <button data-v="medium">MEDIUM</button>
+        <button data-v="high">HIGH</button>
+        <button data-v="holy">HOLY SHIT</button>
+      </div>
+      <div class="set-note" id="gfxNote"></div>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label">SHADER INTENSITY — the true top-down light</div>
+      <div class="seg" id="segShader">
+        <button data-v="low">LOW</button>
+        <button data-v="medium">MEDIUM</button>
+        <button data-v="high">HIGH</button>
+        <button data-v="ultra">ULTRA HIGH</button>
+      </div>
+      <div class="set-note" id="shaderNote"></div>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label">VOICE OF THE WORLD</div>
+      <input type="range" id="volMaster" min="0" max="100" value="70">
+      <div class="set-note">every sound is grown by python code — no libraries, no recordings</div>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label">MISCELLANEOUS</div>
+      <div class="set-checks">
+        <label><input type="checkbox" id="chkFps"> show fps</label>
+        <label><input type="checkbox" id="chkFollow" checked> camera follows me</label>
+      </div>
+    </div>
+
+    <div class="set-actions">
+      <button id="btnSettingsClose" class="btn-stone btn-big">DONE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ EVOLUTION CARD ============ -->
+<div id="evoLayer" class="hidden">
+  <div id="evoDim"></div>
+  <div id="evoCard">
+    <div id="evoFlip">
+      <div class="evo-face evo-back">
+        <div class="evo-back-emblem" id="evoBackEmblem"></div>
+        <div class="evo-back-title" id="evoBackTitle">EPOCH II</div>
+        <div class="evo-back-sub">the bloodline turns over...</div>
+      </div>
+      <div class="evo-face evo-front">
+        <div class="evo-header">
+          <span id="evoEpochName">EPOCH II</span>
+          <span id="evoSeedId">seed —</span>
+        </div>
+        <div class="evo-years" id="evoYears">— years passed</div>
+        <div class="evo-portrait-box">
+          <canvas id="evoPortrait" width="272" height="176"></canvas>
+          <div class="evo-name-row">
+            <span id="evoName">—</span>
+            <span id="evoType" class="pp-type">—</span>
+          </div>
+        </div>
+        <div class="evo-stats" id="evoStats"></div>
+        <div class="evo-pressures" id="evoPressures"></div>
+        <div class="evo-traits" id="evoTraits"></div>
+        <button id="evoContinue" class="btn-stone btn-big">CONTINUE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/particles.js"></script>
+<script src="js/world.js"></script>
+<script src="js/creature.js"></script>
+<script src="js/evolution.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

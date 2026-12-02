@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>CREATURE LAB — livin shit</title>
+<style>
+  body { background: #171310; color: #e8dcc4; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 16px; }
+  h1 { font-size: 18px; letter-spacing: 4px; }
+  #grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .cell { background: #241c12; border: 1px solid #3a3227; padding: 6px; }
+  .cell canvas { display: block; background: radial-gradient(circle at 50% 40%, #3a3225, #1c150e); }
+  .cell .lbl { font-size: 10px; margin-top: 4px; color: #b3a68b; text-align: center; }
+</style>
+</head>
+<body>
+<h1>CREATURE LAB — morphology test rig</h1>
+<div id="grid"></div>
+<script src="../js/config.js"></script>
+<script src="../js/util.js"></script>
+<script src="../js/creature.js"></script>
+<script>
+// stub game for gfx access
+window.LS.game = { gfx: LS.CONFIG.GFX.high, time: 1.0 };
+const { RNG } = LS.util;
+const grid = document.getElementById('grid');
+const CW = 260, CH = 170;
+function cell(title, cr) {
+  const d = document.createElement('div');
+  d.className = 'cell';
+  const cv = document.createElement('canvas');
+  cv.width = CW; cv.height = CH;
+  const ctx = cv.getContext('2d');
+  // ground swatch
+  ctx.fillStyle = '#2e2618'; ctx.fillRect(0, 0, CW, CH);
+  const cam = { x: 0, y: 0, z: 1, ox: CW / 2, oy: CH / 2 + 8, w: CW, h: CH };
+  const len = cr.bodyLen || cr.bodyR() * 2.4;
+  cam.z = Math.min((CW * 0.72) / Math.max(20, len * 1.2), (CH * 0.6) / Math.max(16, cr.bodyR() * 2.6));
+  cam.ox = CW / 2 - cr.x * cam.z; cam.oy = CH / 2 + CH * 0.06 - cr.y * cam.z;
+  cr.spawnT = 0; cr.vx = 0; cr.vy = 0; cr.angle = -Math.PI / 2 * 0.1;
+  LS.creature.drawCreature(ctx, cr, cam, 1.0, LS.game.gfx);
+  const l = document.createElement('div');
+  l.className = 'lbl';
+  l.textContent = title;
+  d.appendChild(cv); d.appendChild(l);
+  grid.appendChild(d);
+}
+const biomes = ['forest', 'desert', 'tundra', 'nuclear'];
+let ci = 0;
+for (const biome of biomes) {
+  const roster = LS.BIOME_ROSTER[biome];
+  for (const [arch] of roster) {
+    const rng = new RNG('lab:' + biome + ':' + arch + ':' + (new URLSearchParams(location.search).get('v') || '3'));
+    const g = LS.creature.genomeFromArchetype(arch, biome, rng);
+    g.seedTag = 'lab';
+    const cr = new LS.creature.Creature(g, 0, 0, { speciesKey: 'lab', speciesName: arch });
+    cell(biome + ' · ' + arch, cr);
+    // two evolved variants
+    for (let v = 0; v < 2; v++) {
+      const mrng = new RNG('labmut:' + biome + ':' + arch + ':' + v + ':' + (new URLSearchParams(location.search).get('v') || '3'));
+      const focuses = [
+        ['defense', 'speed', 'offense', 'senses', 'skinShift'],
+        ['armor', 'hunting', 'growSeg', 'growLimb', 'metabolism'],
+      ][v];
+      const g2 = LS.creature.mutateGenome(g, focuses, mrng);
+      g2.seedTag = 'mut' + v;
+      const cr2 = new LS.creature.Creature(g2, 0, 0, { speciesKey: 'lab', speciesName: arch + v });
+      cell(biome + ' · ' + arch + ' · ' + focuses.slice(0, 2).join('+'), cr2);
+    }
+    ci++;
+  }
+}
+document.title = 'LAB OK — ' + ci + ' forms';
+</script>
+</body>
+</html>
